@@ -9,9 +9,11 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Booking from "./pages/Booking";
 import Reservations from "./pages/Reservations";
+import { useLanguage } from "./contexts/LanguageContext";
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { idioma, navbar, cambiarIdioma } = useLanguage();
 
   function closeMenu() {
     setMenuOpen(false);
@@ -40,31 +42,49 @@ function App() {
 
           <nav className={`site-nav ${menuOpen ? "site-nav--open" : ""}`}>
             <Link to="/" onClick={closeMenu}>
-              Inicio
+              {navbar?.enlaces.inicio ?? "Inicio"}
             </Link>
             <Link to="/rutas" onClick={closeMenu}>
-              Rutas
+              {navbar?.enlaces.rutas ?? "Rutas"}
             </Link>
             <Link to="/login" onClick={closeMenu}>
-              Iniciar sesión
+              {navbar?.botones.iniciarSesion ?? "Iniciar sesión"}
             </Link>
             <Link to="/registro" onClick={closeMenu}>
-              Crear cuenta
+              {navbar?.botones.crearCuenta ?? "Crear cuenta"}
             </Link>
           </nav>
 
           <div className="site-header__actions">
-            <div className="language-selector">
-              <span className="language-selector__active">ES</span>
-              <span>EN</span>
+            <div
+              className="language-selector"
+              aria-label={navbar?.aria.idioma ?? "Cambiar idioma"}
+            >
+              <button
+                type="button"
+                className={idioma === "es" ? "language-selector__active" : ""}
+                onClick={() => cambiarIdioma("es")}
+                aria-pressed={idioma === "es"}
+              >
+                ES
+              </button>
+
+              <button
+                type="button"
+                className={idioma === "en" ? "language-selector__active" : ""}
+                onClick={() => cambiarIdioma("en")}
+                aria-pressed={idioma === "en"}
+              >
+                EN
+              </button>
             </div>
 
             <Link to="/login" className="header-login">
-              Iniciar sesión
+              {navbar?.botones.iniciarSesion ?? "Iniciar sesión"}
             </Link>
 
             <Link to="/registro" className="header-register">
-              Crear cuenta
+              {navbar?.botones.crearCuenta ?? "Crear cuenta"}
             </Link>
           </div>
 
@@ -86,7 +106,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/rutas" element={<RoutesPage />} />
-          <Route path="/rutas/paramo-de-letras" element={<RouteDetail />} />
+          <Route path="/rutas/:id" element={<RouteDetail />} />
           <Route path="/login" element={<Login />} />
           <Route path="/registro" element={<Register />} />
           <Route path="/reservar" element={<Booking />} />

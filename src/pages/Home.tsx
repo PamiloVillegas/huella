@@ -1,7 +1,64 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import RouteCard from "../components/RouteCard";
+import { api } from "../services/api";
+import type {
+  ResumenResponse,
+  RutasDestacadasResponse,
+  RutaAPI,
+} from "../types/api.types";
+import { useLanguage } from "../contexts/LanguageContext";
 
 function Home() {
+  const { inicio, idioma } = useLanguage();
+  const [resumen, setResumen] = useState<ResumenResponse | null>(null);
+  const [rutas, setRutas] = useState<RutaAPI[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function cargarInicio() {
+      try {
+        setCargando(true);
+        setError(null);
+
+        const [resumenData, rutasData] = await Promise.all([
+          api.get<ResumenResponse>("/resumen"),
+          api.get<RutasDestacadasResponse>("/rutas/destacadas"),
+        ]);
+
+        setResumen(resumenData);
+        setRutas(rutasData.datos);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No fue posible cargar la información.",
+        );
+      } finally {
+        setCargando(false);
+      }
+    }
+
+    cargarInicio();
+  }, []);
+
+  const formatoPrecio = (precio: number) =>
+    precio.toLocaleString("es-CO", {
+      style: "currency",
+      currency: "COP",
+      maximumFractionDigits: 0,
+    });
+
+  const formatoDuracion = (horas: number) =>
+    `${horas.toLocaleString("es-CO")} h`;
+
+  const dificultadTexto: Record<RutaAPI["dificultad"], string> = {
+    facil: "Fácil",
+    moderada: "Moderada",
+    exigente: "Exigente",
+  };
+
   return (
     <div className="home-page">
       <section className="home-hero">
@@ -41,139 +98,111 @@ function Home() {
 
         <div className="home-hero__content">
           <span className="home-hero__tag">
-            Salidas guiadas cada fin de semana
+            {inicio?.hero.etiqueta ?? "Salidas guiadas cada fin de semana"}
           </span>
 
-          <h1>
-            Camina las montañas de
-            <br />
-            Caldas
-          </h1>
+          <h1>{inicio?.hero.titulo ?? "Camina las montañas de Caldas"}</h1>
 
           <p>
-            Bosques de niebla, cascadas y páramos con guías que conocen cada
-            sendero.
+            {inicio?.hero.subtitulo ??
+              "Bosques de niebla, cascadas y páramos con guías que conocen cada sendero."}
           </p>
 
           <div className="home-hero__actions">
             <Link to="/rutas" className="hero-button hero-button--primary">
-              Explorar rutas →
+              {inicio?.hero.botones.explorar ?? "Explorar rutas"} →
             </Link>
 
             <Link to="/rutas" className="hero-button hero-button--light">
-              Reservar salida
+              {inicio?.hero.botones.reservar ?? "Reservar salida"}
             </Link>
           </div>
         </div>
       </section>
 
       <section className="home-stats">
-        <div className="home-stat">
-          <strong>12</strong>
-          <span>rutas</span>
-        </div>
+        {cargando ? (
+          <p>Cargando estadísticas...</p>
+        ) : error ? (
+          <p>No fue posible cargar las estadísticas.</p>
+        ) : resumen ? (
+          <>
+            <div className="home-stat">
+              <strong>{resumen.totalRutas}</strong>
+              <span>{inicio?.cifras.rutas ?? "rutas"}</span>
+            </div>
 
-        <div className="home-stat">
-          <strong>9</strong>
-          <span>municipios</span>
-        </div>
+            <div className="home-stat">
+              <strong>{resumen.totalMunicipios}</strong>
+              <span>{inicio?.cifras.municipios ?? "municipios"}</span>
+            </div>
 
-        <div className="home-stat">
-          <strong>6</strong>
-          <span>guías locales</span>
-        </div>
+            <div className="home-stat">
+              <strong>{resumen.totalGuias}</strong>
+              <span>{inicio?.cifras.guias ?? "guías locales"}</span>
+            </div>
 
-        <div className="home-stat">
-          <strong>4.6</strong>
-          <span>calificación promedio</span>
-        </div>
+            <div className="home-stat">
+              <strong>{resumen.calificacionPromedio}</strong>
+              <span>
+                {inicio?.cifras.calificacion ?? "calificación promedio"}
+              </span>
+            </div>
+          </>
+        ) : null}
       </section>
 
       <section className="featured-routes">
         <div className="section-heading">
           <div>
-            <h2>Rutas destacadas</h2>
-            <p>Las más caminadas este mes.</p>
+            <h2>{inicio?.destacadas.titulo ?? "Rutas destacadas"}</h2>
+            <p>
+              {inicio?.destacadas.subtitulo ?? "Las más caminadas este mes."}
+            </p>
           </div>
 
           <Link to="/rutas" className="section-link">
-            Ver todas las rutas →
+            {inicio?.destacadas.enlaces.verTodas ?? "Ver todas las rutas"} →
           </Link>
         </div>
 
-        <div className="route-grid">
-          <RouteCard
-            name="Bosque de niebla de Río Blanco"
-            municipality="Manizales"
-            difficulty="Moderada"
-            rating="4.8"
-            reviews={126}
-            distance="6.4 km"
-            duration="4h"
-            elevation="320 m"
-            price="$55.000"
-            imageVariant="route-image--forest"
-          />
-
-          <RouteCard
-            name="Senderos del Ecoparque Los Yarumos"
-            municipality="Manizales"
-            difficulty="Fácil"
-            rating="4.5"
-            reviews={210}
-            distance="3.2 km"
-            duration="1.5 h"
-            elevation="120 m"
-            price="$25.000"
-            imageVariant="route-image--park"
-          />
-
-          <RouteCard
-            name="Cascadas de Gallinazo"
-            municipality="Villamaría"
-            difficulty="Moderada"
-            rating="4.7"
-            reviews={143}
-            distance="8 km"
-            duration="4.5 h"
-            elevation="450 m"
-            price="$60.000"
-            imageVariant="route-image--waterfall"
-          />
-
-          <RouteCard
-            name="Páramo de Letras"
-            municipality="Villamaría"
-            difficulty="Exigente"
-            rating="4.9"
-            reviews={74}
-            distance="12 km"
-            duration="7h"
-            elevation="900 m"
-            price="$120.000"
-            imageVariant="route-image--mountain"
-          />
-
-          <RouteCard
-            name="Selva de Florencia"
-            municipality="Samaná"
-            difficulty="Exigente"
-            rating="4.9"
-            reviews={41}
-            distance="14 km"
-            duration="8h"
-            elevation="700 m"
-            price="$150.000"
-            imageVariant="route-image--jungle"
-          />
-        </div>
+        {cargando ? (
+          <p>Cargando rutas destacadas...</p>
+        ) : error ? (
+          <p>{error}</p>
+        ) : rutas.length === 0 ? (
+          <p>No hay rutas destacadas disponibles actualmente.</p>
+        ) : (
+          <div className="route-grid">
+            {rutas.map((ruta) => (
+              <RouteCard
+                key={ruta.id}
+                name={ruta.nombre}
+                municipality={ruta.municipio.nombre}
+                difficulty={dificultadTexto[ruta.dificultad]}
+                rating={ruta.calificacion.toString()}
+                reviews={ruta.resenas}
+                distance={`${ruta.distanciaKm} km`}
+                duration={formatoDuracion(ruta.duracionHoras)}
+                elevation={`${ruta.desnivelM} m`}
+                price={formatoPrecio(ruta.precio)}
+                imageVariant=""
+                imageUrl={ruta.imagen}
+                detailPath={`/rutas/${ruta.id}`}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="difficulty-levels">
         <div className="section-heading">
           <div>
-            <h2>Elige tu nivel</h2>
-            <p>Hay una ruta para cada ritmo.</p>
+            <h2>{inicio?.dificultades.titulo ?? "Elige tu nivel"}</h2>
+            <p>
+              {inicio?.dificultades.subtitulo ??
+                "Hay una ruta para cada ritmo."}
+            </p>
           </div>
         </div>
 
@@ -181,48 +210,55 @@ function Home() {
           <article className="difficulty-card">
             <div className="difficulty-card__header">
               <span className="difficulty-badge difficulty-badge--easy">
-                Fácil
+                {idioma === "en" ? "Easy" : "Fácil"}
               </span>
               <span>3 rutas</span>
             </div>
 
             <p>
-              Menos de 3 horas, poco desnivel. Para empezar o ir en familia.
+              {inicio?.dificultades.descripciones.facil ??
+                "Menos de 3 horas, poco desnivel. Para empezar o ir en familia."}
             </p>
 
-            <Link to="/rutas">Ver rutas →</Link>
+            <Link to="/rutas">
+              {inicio?.dificultades.enlaces.ver ?? "Ver rutas"} →
+            </Link>
           </article>
 
           <article className="difficulty-card">
             <div className="difficulty-card__header">
               <span className="difficulty-badge difficulty-badge--moderate">
-                Moderada
+                {idioma === "en" ? "Moderate" : "Moderada"}
               </span>
               <span>6 rutas</span>
             </div>
 
             <p>
-              Entre 3 y 5 horas con subidas sostenidas. Requiere algo de
-              práctica.
+              {inicio?.dificultades.descripciones.moderada ??
+                "Entre 3 y 5 horas con subidas sostenidas. Requiere algo de práctica."}
             </p>
 
-            <Link to="/rutas">Ver rutas →</Link>
+            <Link to="/rutas">
+              {inicio?.dificultades.enlaces.ver ?? "Ver rutas"} →
+            </Link>
           </article>
 
           <article className="difficulty-card">
             <div className="difficulty-card__header">
               <span className="difficulty-badge difficulty-badge--hard">
-                Exigente
+                {idioma === "en" ? "Challenging" : "Exigente"}
               </span>
               <span>3 rutas</span>
             </div>
 
             <p>
-              Jornadas largas o de alta montaña. Requiere buena condición
-              física.
+              {inicio?.dificultades.descripciones.exigente ??
+                "Jornadas largas o de alta montaña. Requiere buena condición física."}
             </p>
 
-            <Link to="/rutas">Ver rutas →</Link>
+            <Link to="/rutas">
+              {inicio?.dificultades.enlaces.ver ?? "Ver rutas"} →
+            </Link>
           </article>
         </div>
       </section>
@@ -230,7 +266,7 @@ function Home() {
       <section className="how-it-works">
         <div className="section-heading">
           <div>
-            <h2>Así funciona</h2>
+            <h2>{inicio?.pasos.titulo ?? "Así funciona"}</h2>
           </div>
         </div>
 
@@ -238,24 +274,35 @@ function Home() {
           <article className="step-card">
             <div className="step-card__number">1</div>
             <div>
-              <h3>Elige la ruta</h3>
-              <p>Compara distancia, duración y dificultad.</p>
+              <h3>{inicio?.pasos.items.elige.titulo ?? "Elige la ruta"}</h3>
+              <p>
+                {inicio?.pasos.items.elige.texto ??
+                  "Compara distancia, duración y dificultad."}
+              </p>
             </div>
           </article>
 
           <article className="step-card">
             <div className="step-card__number">2</div>
             <div>
-              <h3>Reserva tu cupo</h3>
-              <p>Escoge la fecha y cuántas personas van.</p>
+              <h3>{inicio?.pasos.items.reserva.titulo ?? "Reserva tu cupo"}</h3>
+              <p>
+                {inicio?.pasos.items.reserva.texto ??
+                  "Escoge la fecha y cuántas personas van."}
+              </p>
             </div>
           </article>
 
           <article className="step-card">
             <div className="step-card__number">3</div>
             <div>
-              <h3>Camina con un guía</h3>
-              <p>Te esperamos en el punto de encuentro.</p>
+              <h3>
+                {inicio?.pasos.items.camina.titulo ?? "Camina con un guía"}
+              </h3>
+              <p>
+                {inicio?.pasos.items.camina.texto ??
+                  "Te esperamos en el punto de encuentro."}
+              </p>
             </div>
           </article>
         </div>
@@ -263,15 +310,16 @@ function Home() {
 
       <section className="home-cta">
         <div className="home-cta__content">
-          <h2>Crea tu cuenta y reserva en minutos</h2>
+          <h2>{inicio?.cta.titulo ?? "Crea tu cuenta y reserva en minutos"}</h2>
+
           <p>
-            Con tu cuenta guardas tus reservas y puedes cancelarlas cuando lo
-            necesites.
+            {inicio?.cta.texto ??
+              "Con tu cuenta guardas tus reservas y puedes cancelarlas cuando lo necesites."}
           </p>
         </div>
 
         <Link to="/registro" className="home-cta__button">
-          Crear cuenta →
+          {inicio?.cta.botones.crearCuenta ?? "Crear cuenta"} →
         </Link>
       </section>
     </div>

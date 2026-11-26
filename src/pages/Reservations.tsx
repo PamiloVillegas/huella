@@ -1,6 +1,8 @@
 import { Link } from "react-router";
+import { useLanguage } from "../contexts/LanguageContext";
 
 function Reservations() {
+  const { misReservas: textos } = useLanguage();
   const reservations = [
     {
       code: "HUE-123456",
@@ -44,24 +46,32 @@ function Reservations() {
     <div className="reservations-page">
       <section className="reservations-heading">
         <div>
-          <h1>Mis reservas</h1>
-          <p>Hola, Ana. Estas son tus salidas.</p>
+          <h1>{textos?.titulo ?? "Mis reservas"}</h1>
+          <p>
+            {(
+              textos?.subtitulo ?? "Hola, {nombre}. Estas son tus salidas."
+            ).replace("{nombre}", "Ana")}
+          </p>
         </div>
 
         <Link to="/rutas" className="reservations-new-button">
-          Reservar otra salida →
+          {textos?.botones.nueva ?? "Reservar otra salida"} →
         </Link>
       </section>
 
       <section className="reservations-content">
         <nav className="reservations-tabs" aria-label="Estado de reservas">
           <button className="reservations-tab reservations-tab--active">
-            Todas
+            {textos?.filtros.todas ?? "Todas"}
           </button>
 
-          <button className="reservations-tab">Confirmadas</button>
+          <button className="reservations-tab">
+            {textos?.filtros.confirmada ?? "Confirmadas"}
+          </button>
 
-          <button className="reservations-tab">Canceladas</button>
+          <button className="reservations-tab">
+            {textos?.filtros.cancelada ?? "Canceladas"}
+          </button>
         </nav>
 
         <div className="reservations-list">
@@ -87,23 +97,25 @@ function Reservations() {
                     }`}
                   >
                     {reservation.status === "Confirmada" ? "✓" : "×"}{" "}
-                    {reservation.status}
+                    {reservation.status === "Confirmada"
+                      ? (textos?.estados.confirmada ?? "Confirmada")
+                      : (textos?.estados.cancelada ?? "Cancelada")}
                   </span>
                 </div>
 
                 <div className="reservation-details">
                   <div>
-                    <span>Fecha</span>
+                    <span>{textos?.tarjeta.fecha ?? "Fecha"}</span>
                     <strong>{reservation.date}</strong>
                   </div>
 
                   <div>
-                    <span>Hora</span>
+                    <span>{textos?.tarjeta.hora ?? "Hora"}</span>
                     <strong>{reservation.time}</strong>
                   </div>
 
                   <div>
-                    <span>Personas</span>
+                    <span>{textos?.tarjeta.personas ?? "Personas"}</span>
                     <strong>{reservation.people}</strong>
                   </div>
                 </div>
@@ -111,22 +123,28 @@ function Reservations() {
                 <div className="reservation-meeting">
                   <span>⌖</span>
                   <div>
-                    <span>Punto de encuentro</span>
+                    <span>
+                      {textos?.tarjeta.encuentro ?? "Punto de encuentro"}
+                    </span>
                     <strong>{reservation.meetingPoint}</strong>
                   </div>
                 </div>
 
                 <div className="reservation-card-footer">
                   <div className="reservation-total">
-                    <span>Total</span>
+                    <span>{textos?.tarjeta.total ?? "Total"}</span>
                     <strong>{reservation.total}</strong>
                   </div>
 
                   <div className="reservation-actions">
-                    <Link to={reservation.detailPath}>Ver ruta</Link>
+                    <Link to={reservation.detailPath}>
+                      {textos?.botones.verRuta ?? "Ver ruta"}
+                    </Link>
 
                     {reservation.status === "Confirmada" && (
-                      <button type="button">Cancelar reserva</button>
+                      <button type="button">
+                        {textos?.botones.cancelar ?? "Cancelar reserva"}
+                      </button>
                     )}
                   </div>
                 </div>

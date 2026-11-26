@@ -11,6 +11,7 @@ interface RouteCardProps {
   elevation: string;
   price: string;
   imageVariant: string;
+  imageUrl?: string;
   detailPath?: string;
 }
 
@@ -25,11 +26,23 @@ function RouteCard({
   elevation,
   price,
   imageVariant,
+  imageUrl,
   detailPath,
 }: RouteCardProps) {
   return (
     <article className="route-card">
-      <div className={`route-card__image ${imageVariant}`}>
+      <div
+        className={`route-card__image ${imageVariant}`}
+        style={
+          imageUrl
+            ? {
+                backgroundImage: `url("${imageUrl}")`,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+              }
+            : undefined
+        }
+      >
         <span className="route-card__difficulty">{difficulty}</span>
       </div>
 

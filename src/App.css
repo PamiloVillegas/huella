@@ -405,6 +405,9 @@
   height: 155px;
   position: relative;
   background: #718d7b;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 .route-image--forest {
@@ -1416,10 +1419,19 @@
   flex-shrink: 0;
   width: 42px;
   height: 42px;
+  overflow: hidden;
   border-radius: 50%;
   color: #fff;
   font-size: 13px;
   font-weight: 600;
+}
+
+.route-guide-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
 }
 
 .route-guide-avatar--one {

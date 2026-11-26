@@ -1,270 +1,384 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import RouteCard from "../components/RouteCard";
+import { api } from "../services/api";
+import type {
+  RutaAPI,
+  RutasResponse,
+  Municipio,
+  MunicipiosResponse,
+  Dificultad,
+  DificultadesResponse,
+} from "../types/api.types";
+import { useLanguage } from "../contexts/LanguageContext";
 
 function Routes() {
-  const routes = [
-    {
-      name: "Páramo de Letras",
-      municipality: "Villamaría",
-      difficulty: "Exigente",
-      rating: "4.9",
-      reviews: 74,
-      distance: "12 km",
-      duration: "7h",
-      elevation: "900 m",
-      price: "$120.000",
-      imageVariant: "route-image--mountain",
-      detailPath: "/rutas/paramo-de-letras",
-    },
-    {
-      name: "Selva de Florencia",
-      municipality: "Samaná",
-      difficulty: "Exigente",
-      rating: "4.9",
-      reviews: 41,
-      distance: "14 km",
-      duration: "8h",
-      elevation: "700 m",
-      price: "$150.000",
-      imageVariant: "route-image--jungle",
-    },
-    {
-      name: "Bosque de niebla de Río Blanco",
-      municipality: "Manizales",
-      difficulty: "Moderada",
-      rating: "4.8",
-      reviews: 126,
-      distance: "6.4 km",
-      duration: "4h",
-      elevation: "320 m",
-      price: "$55.000",
-      imageVariant: "route-image--forest",
-    },
-    {
-      name: "Cascadas de Gallinazo",
-      municipality: "Villamaría",
-      difficulty: "Moderada",
-      rating: "4.7",
-      reviews: 143,
-      distance: "8 km",
-      duration: "4.5 h",
-      elevation: "450 m",
-      price: "$60.000",
-      imageVariant: "route-image--waterfall",
-    },
-    {
-      name: "Cerro Ingrumá",
-      municipality: "Riosucio",
-      difficulty: "Moderada",
-      rating: "4.7",
-      reviews: 63,
-      distance: "7 km",
-      duration: "4h",
-      elevation: "520 m",
-      price: "$80.000",
-      imageVariant: "route-image--mountain",
-    },
-    {
-      name: "Cascada La Pradera",
-      municipality: "Pensilvania",
-      difficulty: "Fácil",
-      rating: "4.6",
-      reviews: 45,
-      distance: "4 km",
-      duration: "2h",
-      elevation: "150 m",
-      price: "$70.000",
-      imageVariant: "route-image--waterfall",
-    },
-    {
-      name: "Camino real de Salamina",
-      municipality: "Salamina",
-      difficulty: "Moderada",
-      rating: "4.6",
-      reviews: 88,
-      distance: "9 km",
-      duration: "5h",
-      elevation: "380 m",
-      price: "$85.000",
-      imageVariant: "route-image--forest",
-    },
-    {
-      name: "Camino del Cacique",
-      municipality: "Neira",
-      difficulty: "Moderada",
-      rating: "4.5",
-      reviews: 29,
-      distance: "8.5 km",
-      duration: "4.5 h",
-      elevation: "400 m",
-      price: "$65.000",
-      imageVariant: "route-image--park",
-    },
-    {
-      name: "Senderos del Ecoparque Los Yarumos",
-      municipality: "Manizales",
-      difficulty: "Fácil",
-      rating: "4.5",
-      reviews: 210,
-      distance: "3.2 km",
-      duration: "1.5 h",
-      elevation: "120 m",
-      price: "$25.000",
-      imageVariant: "route-image--park",
-    },
+  const { rutas: textos, idioma } = useLanguage();
+  const [routes, setRoutes] = useState<RutaAPI[]>([]);
+  const [municipios, setMunicipios] = useState<Municipio[]>([]);
+  const [dificultades, setDificultades] = useState<Dificultad[]>([]);
 
-    {
-      name: "Cascadas Las Nereidas",
-      municipality: "Villamaría",
-      difficulty: "Moderada",
-      rating: "4.8",
-      reviews: 52,
-      distance: "8.8 km",
-      duration: "3 h",
-      elevation: "232 m",
-      price: "$75.000",
-      imageVariant: "route-image--waterfall",
-    },
-    {
-      name: "Sendero del Embalse Amaní",
-      municipality: "Norcasia",
-      difficulty: "Fácil",
-      rating: "4.6",
-      reviews: 38,
-      distance: "3.5 km",
-      duration: "2 h",
-      elevation: "120 m",
-      price: "$45.000",
-      imageVariant: "route-image--park",
-    },
-    {
-      name: "Bosque de niebla Cerro Viringo",
-      municipality: "Supía",
-      difficulty: "Exigente",
-      rating: "4.7",
-      reviews: 31,
-      distance: "9 km",
-      duration: "5 h",
-      elevation: "500 m",
-      price: "$85.000",
-      imageVariant: "route-image--forest",
-    },
-  ];
+  const [search, setSearch] = useState("");
+  const [difficulty, setDifficulty] = useState("");
+  const [municipality, setMunicipality] = useState("");
+  const [sort, setSort] = useState("calificacion");
 
   const [currentPage, setCurrentPage] = useState(1);
-
   const routesPerPage = 9;
 
-  const totalPages = Math.ceil(routes.length / routesPerPage);
+  const [totalRoutes, setTotalRoutes] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
 
-  const startIndex = (currentPage - 1) * routesPerPage;
+  const [loading, setLoading] = useState(true);
+  const [loadingFilters, setLoadingFilters] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const visibleRoutes = routes.slice(startIndex, startIndex + routesPerPage);
+  const dificultadTexto: Record<string, string> = {
+    facil: "Fácil",
+    moderada: "Moderada",
+    exigente: "Exigente",
+  };
+
+  const formatoPrecio = (precio: number) =>
+    precio.toLocaleString("es-CO", {
+      style: "currency",
+      currency: "COP",
+      maximumFractionDigits: 0,
+    });
+
+  // Cargar municipios y dificultades
+  useEffect(() => {
+    let vigente = true;
+
+    async function cargarFiltros() {
+      try {
+        setLoadingFilters(true);
+
+        const [municipiosResponse, dificultadesResponse] = await Promise.all([
+          api.get<MunicipiosResponse>("/municipios"),
+          api.get<DificultadesResponse>("/dificultades"),
+        ]);
+
+        if (vigente) {
+          setMunicipios(municipiosResponse.datos);
+          setDificultades(dificultadesResponse.datos);
+        }
+      } catch (err) {
+        if (vigente) {
+          console.error("Error cargando filtros:", err);
+        }
+      } finally {
+        if (vigente) {
+          setLoadingFilters(false);
+        }
+      }
+    }
+
+    cargarFiltros();
+
+    return () => {
+      vigente = false;
+    };
+  }, []);
+
+  // Consultar rutas según búsqueda, filtros y paginación
+  useEffect(() => {
+    let vigente = true;
+
+    async function cargarRutas() {
+      try {
+        setLoading(true);
+        setError(null);
+
+        const parametros = new URLSearchParams({
+          pagina: String(currentPage),
+          porPagina: String(routesPerPage),
+          orden: sort,
+        });
+
+        if (search.trim()) {
+          parametros.set("buscar", search.trim());
+        }
+
+        if (difficulty) {
+          parametros.set("dificultad", difficulty);
+        }
+
+        if (municipality) {
+          parametros.set("municipio", municipality);
+        }
+
+        const respuesta = await api.get<RutasResponse>(
+          `/rutas?${parametros.toString()}`,
+        );
+
+        if (vigente) {
+          setRoutes(respuesta.datos);
+          setTotalRoutes(respuesta.paginacion.total);
+          setTotalPages(respuesta.paginacion.totalPaginas);
+        }
+      } catch (err) {
+        if (vigente) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "No fue posible cargar las rutas.",
+          );
+          setRoutes([]);
+          setTotalRoutes(0);
+          setTotalPages(0);
+        }
+      } finally {
+        if (vigente) {
+          setLoading(false);
+        }
+      }
+    }
+
+    cargarRutas();
+
+    return () => {
+      vigente = false;
+    };
+  }, [search, difficulty, municipality, sort, currentPage]);
+
+  const cambiarBusqueda = (valor: string) => {
+    setSearch(valor);
+    setCurrentPage(1);
+  };
+
+  const cambiarDificultad = (valor: string) => {
+    setDifficulty(valor);
+    setCurrentPage(1);
+  };
+
+  const cambiarMunicipio = (valor: string) => {
+    setMunicipality(valor);
+    setCurrentPage(1);
+  };
+
+  const cambiarOrden = (valor: string) => {
+    setSort(valor);
+    setCurrentPage(1);
+  };
 
   return (
     <div className="routes-page">
       <section className="routes-heading">
-        <h1>Rutas</h1>
-        <p>Encuentra el sendero ideal para tu próxima salida.</p>
+        <h1>{textos?.titulo ?? "Rutas"}</h1>
+        <p>
+          {textos?.subtitulo ??
+            "Encuentra el sendero ideal para tu próxima salida."}
+        </p>
       </section>
 
       <section className="routes-filters">
         <div className="filter-group filter-group--search">
-          <label htmlFor="route-search">Buscar</label>
+          <label htmlFor="route-search">
+            {textos?.filtros.buscar.etiqueta ?? "Buscar"}
+          </label>
+
           <input
             id="route-search"
             type="search"
-            placeholder="Nombre de la ruta o municipio"
+            placeholder={
+              textos?.filtros.buscar.placeholder ??
+              "Nombre de la ruta o municipio"
+            }
+            value={search}
+            onChange={(e) => cambiarBusqueda(e.target.value)}
           />
         </div>
 
         <div className="filter-group filter-group--difficulty">
-          <label>Dificultad</label>
+          <label>{textos?.filtros.dificultad.etiqueta ?? "Dificultad"}</label>
+
           <div className="difficulty-options">
             <button
               type="button"
-              className="filter-option filter-option--active"
+              className={
+                difficulty === ""
+                  ? "filter-option filter-option--active"
+                  : "filter-option"
+              }
+              onClick={() => cambiarDificultad("")}
             >
-              Todas
+              {textos?.filtros.dificultad.todas ?? "Todas"}
             </button>
-            <button type="button" className="filter-option">
-              Fácil
-            </button>
-            <button type="button" className="filter-option">
-              Moderada
-            </button>
-            <button type="button" className="filter-option">
-              Exigente
-            </button>
+
+            {dificultades.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={
+                  difficulty === item.id
+                    ? "filter-option filter-option--active"
+                    : "filter-option"
+                }
+                onClick={() => cambiarDificultad(item.id)}
+              >
+                {idioma === "en"
+                  ? ({
+                      facil: "Easy",
+                      moderada: "Moderate",
+                      exigente: "Challenging",
+                    }[item.id] ?? item.id)
+                  : (dificultadTexto[item.id] ?? item.id)}
+              </button>
+            ))}
           </div>
         </div>
 
         <div className="filter-group">
-          <label htmlFor="municipality-filter">Municipio</label>
-          <select id="municipality-filter" defaultValue="">
-            <option value="">Todos los municipios</option>
-            <option value="Manizales">Manizales</option>
-            <option value="Villamaría">Villamaría</option>
-            <option value="Samaná">Samaná</option>
-            <option value="Riosucio">Riosucio</option>
-            <option value="Pensilvania">Pensilvania</option>
-            <option value="Salamina">Salamina</option>
-            <option value="Neira">Neira</option>
+          <label htmlFor="municipality-filter">
+            {textos?.filtros.municipio.etiqueta ?? "Municipio"}
+          </label>
+
+          <select
+            id="municipality-filter"
+            value={municipality}
+            onChange={(e) => cambiarMunicipio(e.target.value)}
+            disabled={loadingFilters}
+          >
+            <option value="">
+              {textos?.filtros.municipio.todos ?? "Todos los municipios"}
+            </option>
+
+            {municipios.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.nombre}
+              </option>
+            ))}
           </select>
         </div>
 
         <div className="filter-group">
-          <label htmlFor="route-sort">Ordenar por</label>
-          <select id="route-sort" defaultValue="rating">
-            <option value="rating">Mejor calificadas</option>
+          <label htmlFor="route-sort">
+            {textos?.filtros.orden.etiqueta ?? "Ordenar por"}
+          </label>
+
+          <select
+            id="route-sort"
+            value={sort}
+            onChange={(e) => cambiarOrden(e.target.value)}
+          >
+            <option value="calificacion">
+              {textos?.filtros.orden.opciones.calificacion ??
+                "Mejor calificadas"}
+            </option>
+
+            <option value="distancia">
+              {textos?.filtros.orden.opciones.distancia ?? "Distancia"}
+            </option>
+
+            <option value="duracion">
+              {textos?.filtros.orden.opciones.duracion ?? "Duración"}
+            </option>
+
+            <option value="precio">
+              {textos?.filtros.orden.opciones.precio ?? "Precio"}
+            </option>
           </select>
         </div>
       </section>
 
       <section className="routes-results">
-        <p className="routes-count">12 rutas encontradas</p>
+        <p className="routes-count">
+          {loading
+            ? idioma === "en"
+              ? "Loading trails..."
+              : "Cargando rutas..."
+            : ((totalRoutes === 1
+                ? textos?.resultados.uno
+                : textos?.resultados.otro
+              )?.replace("{cantidad}", String(totalRoutes)) ??
+              `${totalRoutes} ${idioma === "en" ? "trails found" : "rutas encontradas"}`)}
+        </p>
 
-        <div className="routes-grid">
-          {visibleRoutes.map((route) => (
-            <RouteCard key={route.name} {...route} />
-          ))}
-        </div>
+        {error && (
+          <div className="routes-error">
+            <p>{error}</p>
+            <button
+              type="button"
+              onClick={() => setCurrentPage((page) => page)}
+            >
+              Volver a intentar
+            </button>
+          </div>
+        )}
 
-        <nav className="routes-pagination" aria-label="Paginación de rutas">
-          <button
-            type="button"
-            disabled={currentPage === 1}
-            onClick={() => setCurrentPage(currentPage - 1)}
-          >
-            Anterior
-          </button>
+        {loading && <p>Cargando información de las rutas...</p>}
 
-          {Array.from({ length: totalPages }, (_, index) => index + 1).map(
-            (page) => (
-              <button
-                key={page}
-                type="button"
-                className={
-                  currentPage === page
-                    ? "pagination-page pagination-page--active"
-                    : "pagination-page"
-                }
-                aria-current={currentPage === page ? "page" : undefined}
-                onClick={() => setCurrentPage(page)}
+        {!loading && !error && routes.length === 0 && (
+          <p>No se encontraron rutas con los criterios seleccionados.</p>
+        )}
+
+        {!loading && !error && routes.length > 0 && (
+          <>
+            <div className="routes-grid">
+              {routes.map((route) => (
+                <RouteCard
+                  key={route.id}
+                  name={route.nombre}
+                  municipality={route.municipio.nombre}
+                  difficulty={
+                    dificultadTexto[route.dificultad] ?? route.dificultad
+                  }
+                  rating={route.calificacion.toString()}
+                  reviews={route.resenas}
+                  distance={`${route.distanciaKm} km`}
+                  duration={`${route.duracionHoras} h`}
+                  elevation={`${route.desnivelM} m`}
+                  price={formatoPrecio(route.precio)}
+                  imageVariant="route-image--forest"
+                  imageUrl={route.imagen}
+                  detailPath={`/rutas/${route.id}`}
+                />
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <nav
+                className="routes-pagination"
+                aria-label="Paginación de rutas"
               >
-                {page}
-              </button>
-            ),
-          )}
+                <button
+                  type="button"
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((page) => page - 1)}
+                >
+                  Anterior
+                </button>
 
-          <button
-            type="button"
-            disabled={currentPage === totalPages}
-            onClick={() => setCurrentPage(currentPage + 1)}
-          >
-            Siguiente
-          </button>
-        </nav>
+                {Array.from(
+                  { length: totalPages },
+                  (_, index) => index + 1,
+                ).map((page) => (
+                  <button
+                    key={page}
+                    type="button"
+                    className={
+                      currentPage === page
+                        ? "pagination-page pagination-page--active"
+                        : "pagination-page"
+                    }
+                    aria-current={currentPage === page ? "page" : undefined}
+                    onClick={() => setCurrentPage(page)}
+                  >
+                    {page}
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage((page) => page + 1)}
+                >
+                  Siguiente
+                </button>
+              </nav>
+            )}
+          </>
+        )}
       </section>
     </div>
   );

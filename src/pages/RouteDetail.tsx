@@ -1,222 +1,312 @@
-import { Link } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router";
+import { api } from "../services/api";
+import type { RutaDetalleAPI } from "../types/api.types";
+import { useLanguage } from "../contexts/LanguageContext";
 
 function RouteDetail() {
+  const { id } = useParams();
+  const { detalleRuta: textos } = useLanguage();
+  const [ruta, setRuta] = useState<RutaDetalleAPI | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function cargarRuta() {
+      if (!id) return;
+
+      try {
+        setCargando(true);
+        setError(null);
+        setRuta(null);
+
+        const respuesta = await api.get<RutaDetalleAPI>(`/rutas/${id}`);
+        setRuta(respuesta);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "No fue posible cargar la ruta.",
+        );
+      } finally {
+        setCargando(false);
+      }
+    }
+
+    cargarRuta();
+  }, [id]);
+
+  const dificultadTexto: Record<string, string> = {
+    facil: "Fácil",
+    moderada: "Moderada",
+    exigente: "Exigente",
+  };
+
+  const formatoPrecio = (precio: number) =>
+    precio.toLocaleString("es-CO", {
+      style: "currency",
+      currency: "COP",
+      maximumFractionDigits: 0,
+    });
+
+  const formatoFecha = (fecha: string) =>
+    new Date(`${fecha}T12:00:00`).toLocaleDateString("es-CO", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    });
+
+  if (cargando) {
+    return (
+      <div className="route-detail-page">
+        <p>Cargando información de la ruta...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="route-detail-page">
+        <h2>No fue posible cargar la ruta</h2>
+        <p>{error}</p>
+        <Link to="/rutas">Volver a las rutas</Link>
+      </div>
+    );
+  }
+
+  if (!ruta) {
+    return (
+      <div className="route-detail-page">
+        <h2>Ruta no encontrada</h2>
+        <Link to="/rutas">Volver a las rutas</Link>
+      </div>
+    );
+  }
+
+  const imagenes = ruta.galeria?.length ? ruta.galeria : [ruta.imagen];
+
   return (
     <div className="route-detail-page">
       <nav className="route-breadcrumb" aria-label="Ruta de navegación">
-        <Link to="/">Inicio</Link>
+        <Link to="/">{textos?.migas.inicio ?? "Inicio"}</Link>
         <span>›</span>
-        <Link to="/rutas">Rutas</Link>
+        <Link to="/rutas">{textos?.migas.rutas ?? "Rutas"}</Link>
         <span>›</span>
-        <span>Páramo de Letras</span>
+        <span>{ruta.nombre}</span>
       </nav>
 
       <section className="route-detail-heading">
         <div className="route-detail-meta">
-          <span className="route-detail-difficulty">Exigente</span>
-          <span>📍 Villamaría</span>
-          <span>★ 4.9 · 74 reseñas</span>
+          <span className="route-detail-difficulty">
+            {dificultadTexto[ruta.dificultad] ?? ruta.dificultad}
+          </span>
+          <span>📍 {ruta.municipio.nombre}</span>
+          <span>
+            ★ {ruta.calificacion} · {ruta.resenas} reseñas
+          </span>
         </div>
 
-        <h1>Páramo de Letras</h1>
-
-        <p>
-          Travesía de alta montaña entre frailejones, lagunas pequeñas y viento
-          frío.
-        </p>
+        <h1>{ruta.nombre}</h1>
+        <p>{ruta.resumen}</p>
       </section>
 
-      <section className="route-gallery" aria-label="Galería de la ruta">
-        <div className="route-gallery__main route-image--mountain"></div>
+      <section
+        className="route-gallery"
+        aria-label={textos?.secciones.galeria ?? "Galería de la ruta"}
+      >
+        <div
+          className="route-gallery__main"
+          style={{
+            backgroundImage: `url("${imagenes[0]}")`,
+          }}
+        />
 
         <div className="route-gallery__secondary">
-          <div className="route-gallery__image route-image--forest"></div>
-
-          <div className="route-gallery__image route-image--waterfall"></div>
+          {imagenes.slice(1, 3).map((imagen) => (
+            <div
+              key={imagen}
+              className="route-gallery__image"
+              style={{
+                backgroundImage: `url("${imagen}")`,
+              }}
+            />
+          ))}
         </div>
       </section>
 
       <section className="route-detail-layout">
         <div className="route-detail-main">
           <div className="route-technical">
-            <h2>Ficha técnica</h2>
+            <h2>{textos?.ficha.titulo ?? "Ficha técnica"}</h2>
 
             <div className="technical-grid">
               <div className="technical-item">
-                <span>Distancia</span>
-                <strong>12 km</strong>
+                <span>{textos?.ficha.distancia ?? "Distancia"}</span>
+                <strong>
+                  {ruta.distanciaKm} {textos?.unidades.km ?? "km"}
+                </strong>
               </div>
 
               <div className="technical-item">
-                <span>Desnivel</span>
-                <strong>900 m</strong>
+                <span>{textos?.ficha.desnivel ?? "Desnivel"}</span>
+                <strong>
+                  {ruta.desnivelM} {textos?.unidades.m ?? "m"}
+                </strong>
               </div>
 
               <div className="technical-item">
-                <span>Duración</span>
-                <strong>7 horas</strong>
+                <span>{textos?.ficha.duracion ?? "Duración"}</span>
+                <strong>
+                  {(ruta.duracionHoras === 1
+                    ? textos?.unidades.horas.uno
+                    : textos?.unidades.horas.otro
+                  )?.replace("{cantidad}", String(ruta.duracionHoras)) ??
+                    `${ruta.duracionHoras} horas`}
+                </strong>
               </div>
 
               <div className="technical-item">
-                <span>Altitud máxima</span>
-                <strong>3.700 m s. n. m.</strong>
+                <span>{textos?.ficha.altitud ?? "Altitud máxima"}</span>
+                <strong>
+                  {ruta.altitudMaxM.toLocaleString("es-CO")}{" "}
+                  {textos?.unidades.msnm ?? "m s. n. m."}
+                </strong>
               </div>
 
               <div className="technical-item">
-                <span>Tipo de recorrido</span>
-                <strong>Ida y vuelta</strong>
+                <span>{textos?.ficha.tipo ?? "Tipo de recorrido"}</span>
+                <strong>{ruta.tipo}</strong>
               </div>
 
               <div className="technical-item">
-                <span>Mejor temporada</span>
-                <strong>Diciembre a febrero y julio a agosto</strong>
+                <span>{textos?.ficha.temporada ?? "Mejor temporada"}</span>
+                <strong>{ruta.temporada}</strong>
               </div>
             </div>
           </div>
 
           <div className="route-description">
             <section className="route-about">
-              <h2>Sobre la ruta</h2>
-              <p>
-                Salida de madrugada hacia el páramo. El sendero sube entre
-                frailejones y pajonales hasta un filo con vista a la cordillera.
-                Por la altura se camina despacio y con pausas. Se exige buena
-                condición física y se hace una charla de seguridad antes de
-                empezar.
-              </p>
+              <h2>{textos?.secciones.descripcion ?? "Sobre la ruta"}</h2>
+              <p>{ruta.descripcion}</p>
             </section>
 
             <section className="route-points">
-              <h2>Puntos de interés</h2>
+              <h2>{textos?.secciones.puntos ?? "Puntos de interés"}</h2>
 
               <div className="route-points-list">
-                <div className="route-point">
-                  <span className="route-point__marker"></span>
-                  <strong>Punto de aclimatación</strong>
-                  <span>km 0</span>
-                </div>
-
-                <div className="route-point">
-                  <span className="route-point__marker"></span>
-                  <strong>Valle de frailejones</strong>
-                  <span>km 3.5</span>
-                </div>
-
-                <div className="route-point">
-                  <span className="route-point__marker"></span>
-                  <strong>Laguna pequeña</strong>
-                  <span>km 5</span>
-                </div>
-
-                <div className="route-point">
-                  <span className="route-point__marker route-point__marker--last"></span>
-                  <strong>Filo del páramo</strong>
-                  <span>km 6</span>
-                </div>
+                {ruta.puntosInteres.map((punto, index) => (
+                  <div className="route-point" key={`${punto.nombre}-${index}`}>
+                    <span
+                      className={`route-point__marker ${
+                        index === ruta.puntosInteres.length - 1
+                          ? "route-point__marker--last"
+                          : ""
+                      }`}
+                    />
+                    <strong>{punto.nombre}</strong>
+                    <span>km {punto.km}</span>
+                  </div>
+                ))}
               </div>
             </section>
           </div>
 
           <section className="route-includes-grid">
             <div className="route-list-section">
-              <h2>Qué llevar</h2>
+              <h2>{textos?.secciones.recomendaciones ?? "Qué llevar"}</h2>
 
               <ul className="route-check-list">
-                <li>Ropa térmica por capas</li>
-                <li>Guantes y gorro</li>
-                <li>Bastones</li>
-                <li>Protector solar de alta protección</li>
-                <li>Dos litros de agua</li>
+                {ruta.recomendaciones.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
               </ul>
             </div>
 
             <div className="route-list-section">
-              <h2>La salida incluye</h2>
+              <h2>{textos?.secciones.incluye ?? "La salida incluye"}</h2>
 
               <ul className="route-check-list">
-                <li>Guía de alta montaña</li>
-                <li>Transporte ida y regreso</li>
-                <li>Seguro de accidentes</li>
-                <li>Desayuno y almuerzo</li>
-                <li>Botiquín y oxímetro</li>
+                {ruta.incluye.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
               </ul>
             </div>
           </section>
 
           <section className="route-guides">
-            <h2>Guías de esta ruta</h2>
+            <h2>{textos?.secciones.guias ?? "Guías de esta ruta"}</h2>
 
             <div className="route-guides-grid">
-              <article className="route-guide-card">
-                <div className="route-guide-avatar route-guide-avatar--one">
-                  SM
-                </div>
+              {ruta.guias.map((guia) => (
+                <article className="route-guide-card" key={guia.id}>
+                  <div className="route-guide-avatar">
+                    <img src={guia.foto} alt={`Fotografía de ${guia.nombre}`} />
+                  </div>
 
-                <div className="route-guide-info">
-                  <h3>Sebastián Mejía</h3>
-                  <p>Alta montaña · 4.9</p>
-                </div>
-              </article>
-
-              <article className="route-guide-card">
-                <div className="route-guide-avatar route-guide-avatar--two">
-                  LH
-                </div>
-
-                <div className="route-guide-info">
-                  <h3>Luisa Henao</h3>
-                  <p>Cultura, alta montaña, fotografía · 4.8</p>
-                </div>
-              </article>
+                  <div className="route-guide-info">
+                    <h3>{guia.nombre}</h3>
+                    <p>
+                      {guia.especialidades.join(", ")} · ★ {guia.calificacion}
+                    </p>
+                  </div>
+                </article>
+              ))}
             </div>
           </section>
         </div>
 
         <aside className="route-booking">
           <p className="booking-price">
-            Desde <strong>$120.000</strong> por persona
+            {textos?.reserva.desde ?? "Desde"}{" "}
+            <strong>{formatoPrecio(ruta.precio)}</strong>{" "}
+            {textos?.reserva.porPersona ?? "por persona"}
           </p>
 
           <div className="booking-info">
-            <span>Punto de encuentro</span>
-            <strong>Terminal de transportes de Manizales</strong>
+            <span>{textos?.reserva.encuentro ?? "Punto de encuentro"}</span>
+            <strong>{ruta.puntoEncuentro}</strong>
           </div>
 
           <div className="booking-info">
-            <span>Hora de encuentro</span>
-            <strong>4:30 a. m.</strong>
+            <span>
+              <span>{textos?.reserva.hora ?? "Hora de encuentro"}</span>
+            </span>
+            <strong>{ruta.horaEncuentro}</strong>
           </div>
 
-          <h3>Próximas salidas</h3>
+          <h3>{textos?.secciones.salidas ?? "Próximas salidas"}</h3>
 
           <div className="departure-list">
-            <div className="departure-item">
-              <span>Sábado 14 de noviembre</span>
-              <strong className="departure-available">5 cupos</strong>
-            </div>
+            {ruta.proximasSalidas.map((salida) => (
+              <div className="departure-item" key={salida.id}>
+                <span>
+                  {formatoFecha(salida.fecha)} · {salida.hora}
+                </span>
 
-            <div className="departure-item">
-              <span>Sábado 21 de noviembre</span>
-              <strong className="departure-available">8 cupos</strong>
-            </div>
-
-            <div className="departure-item">
-              <span>Sábado 28 de noviembre</span>
-              <strong className="departure-soldout">Agotado</strong>
-            </div>
-
-            <div className="departure-item">
-              <span>Sábado 5 de diciembre</span>
-              <strong className="departure-available">6 cupos</strong>
-            </div>
+                <strong
+                  className={
+                    salida.agotada ? "departure-soldout" : "departure-available"
+                  }
+                >
+                  {salida.agotada
+                    ? (textos?.reserva.agotado ?? "Agotada")
+                    : ((salida.cuposDisponibles === 1
+                        ? textos?.reserva.cupos.uno
+                        : textos?.reserva.cupos.otro
+                      )?.replace(
+                        "{cantidad}",
+                        String(salida.cuposDisponibles),
+                      ) ?? `${salida.cuposDisponibles} cupos`)}
+                </strong>
+              </div>
+            ))}
           </div>
 
           <Link to="/reservar" className="booking-button">
-            Reservar esta ruta →
+            {textos?.reserva.botones.reservar ?? "Reservar esta ruta"} →
           </Link>
 
           <Link to="/reservar" className="booking-all-dates">
-            Ver todas las fechas
+            {textos?.reserva.botones.verFechas ?? "Ver todas las fechas"}
           </Link>
         </aside>
       </section>
