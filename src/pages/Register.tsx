@@ -1,14 +1,73 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { useLanguage } from "../contexts/LanguageContext";
+import { useLanguage } from "../contexts/useLanguage";
+import { useNavigate } from "react-router";
+import type { RegistroRequest } from "../types/api.types";
+import { api } from "../services/api";
+import { useAuth } from "../contexts/useAuth";
+import type { AuthResponse } from "../types/api.types";
 
 function Register() {
   const { registro: textos } = useLanguage();
+  const navigate = useNavigate();
+  const { iniciarSesion } = useAuth();
+  const [nombre, setNombre] = useState("");
+  const [correo, setCorreo] = useState("");
+  const [telefono, setTelefono] = useState("");
+  const [contrasena, setContrasena] = useState("");
+  const [confirmacion, setConfirmacion] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState("");
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    setError("");
+
+    // Validar coincidencia de contraseñas
+    if (contrasena !== confirmacion) {
+      setError("Las contraseñas no coinciden.");
+      return;
+    }
+
+    // Validar longitud mínima
+    if (contrasena.length < 8) {
+      setError("La contraseña debe tener al menos 8 caracteres.");
+      return;
+    }
+
+    // Validar que contenga letras y números
+    if (!/[a-zA-Z]/.test(contrasena) || !/[0-9]/.test(contrasena)) {
+      setError("La contraseña debe contener letras y números.");
+      return;
+    }
+
+    const datos: RegistroRequest = {
+      nombre: nombre.trim(),
+      correo: correo.trim(),
+      telefono: telefono.trim(),
+      contrasena,
+    };
+
+    try {
+      setCargando(true);
+
+      const respuesta = await api.post<AuthResponse>("/auth/registro", datos);
+
+      iniciarSesion(respuesta);
+
+      navigate("/");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No fue posible crear la cuenta. Inténtalo nuevamente.",
+      );
+    } finally {
+      setCargando(false);
+    }
   }
 
   return (
@@ -39,6 +98,8 @@ function Register() {
               <input
                 id="register-name"
                 type="text"
+                value={nombre}
+                onChange={(event) => setNombre(event.target.value)}
                 placeholder={
                   textos?.campos.nombre.placeholder ??
                   "Como aparece en tu documento"
@@ -54,6 +115,8 @@ function Register() {
               <input
                 id="register-email"
                 type="email"
+                value={correo}
+                onChange={(event) => setCorreo(event.target.value)}
                 placeholder={
                   textos?.campos.correo.placeholder ?? "nombre@correo.com"
                 }
@@ -68,6 +131,8 @@ function Register() {
               <input
                 id="register-phone"
                 type="tel"
+                value={telefono}
+                onChange={(event) => setTelefono(event.target.value)}
                 placeholder={
                   textos?.campos.telefono.placeholder ?? "3001234567"
                 }
@@ -84,6 +149,8 @@ function Register() {
                 <input
                   id="register-password"
                   type={showPassword ? "text" : "password"}
+                  value={contrasena}
+                  onChange={(event) => setContrasena(event.target.value)}
                   placeholder={
                     textos?.campos.contrasena.placeholder ??
                     "Mínimo 8 caracteres"
@@ -122,6 +189,8 @@ function Register() {
                 <input
                   id="register-confirm"
                   type={showConfirmPassword ? "text" : "password"}
+                  value={confirmacion}
+                  onChange={(event) => setConfirmacion(event.target.value)}
                   placeholder={
                     textos?.campos.confirmacion.placeholder ??
                     "Escríbela de nuevo"
@@ -134,7 +203,7 @@ function Register() {
                   className="login-password-toggle"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                 >
-                  {showPassword
+                  {showConfirmPassword
                     ? textos?.campos.contrasena.etiqueta === "Contraseña"
                       ? "Ocultar"
                       : "Hide"
@@ -144,9 +213,12 @@ function Register() {
                 </button>
               </div>
             </div>
+            {error && <p className="login-error">{error}</p>}
 
-            <button type="submit" className="login-submit">
-              {textos?.botones.crear ?? "Crear cuenta"}
+            <button type="submit" className="login-submit" disabled={cargando}>
+              {cargando
+                ? (textos?.botones.creando ?? "Creando cuenta...")
+                : (textos?.botones.crear ?? "Crear cuenta")}
             </button>
           </form>
 

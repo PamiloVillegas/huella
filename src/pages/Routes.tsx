@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import RouteCard from "../components/RouteCard";
 import { api } from "../services/api";
 import type {
@@ -9,16 +10,19 @@ import type {
   Dificultad,
   DificultadesResponse,
 } from "../types/api.types";
-import { useLanguage } from "../contexts/LanguageContext";
+import { useLanguage } from "../contexts/useLanguage";
 
 function Routes() {
-  const { rutas: textos, idioma } = useLanguage();
+  const [searchParams] = useSearchParams();
+  const dificultadURL = searchParams.get("dificultad");
+  const { rutas: textos, componentes, estados } = useLanguage();
   const [routes, setRoutes] = useState<RutaAPI[]>([]);
   const [municipios, setMunicipios] = useState<Municipio[]>([]);
   const [dificultades, setDificultades] = useState<Dificultad[]>([]);
 
   const [search, setSearch] = useState("");
-  const [difficulty, setDifficulty] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [difficulty, setDifficulty] = useState(dificultadURL ?? "");
   const [municipality, setMunicipality] = useState("");
   const [sort, setSort] = useState("calificacion");
 
@@ -31,12 +35,7 @@ function Routes() {
   const [loading, setLoading] = useState(true);
   const [loadingFilters, setLoadingFilters] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const dificultadTexto: Record<string, string> = {
-    facil: "Fácil",
-    moderada: "Moderada",
-    exigente: "Exigente",
-  };
+  const [retryCount, setRetryCount] = useState(0);
 
   const formatoPrecio = (precio: number) =>
     precio.toLocaleString("es-CO", {
@@ -44,6 +43,23 @@ function Routes() {
       currency: "COP",
       maximumFractionDigits: 0,
     });
+
+  // Esperar 1000 ms después de escribir antes de actualizar la búsqueda
+  useEffect(() => {
+    const temporizador = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 1000);
+
+    return () => {
+      clearTimeout(temporizador);
+    };
+  }, [search]);
+
+  // Sincronizar el filtro de dificultad con la URL
+  useEffect(() => {
+    setDifficulty(dificultadURL ?? "");
+    setCurrentPage(1);
+  }, [dificultadURL]);
 
   // Cargar municipios y dificultades
   useEffect(() => {
@@ -95,8 +111,8 @@ function Routes() {
           orden: sort,
         });
 
-        if (search.trim()) {
-          parametros.set("buscar", search.trim());
+        if (debouncedSearch.trim()) {
+          parametros.set("buscar", debouncedSearch.trim());
         }
 
         if (difficulty) {
@@ -139,7 +155,14 @@ function Routes() {
     return () => {
       vigente = false;
     };
-  }, [search, difficulty, municipality, sort, currentPage]);
+  }, [
+    debouncedSearch,
+    difficulty,
+    municipality,
+    sort,
+    currentPage,
+    retryCount,
+  ]);
 
   const cambiarBusqueda = (valor: string) => {
     setSearch(valor);
@@ -216,13 +239,9 @@ function Routes() {
                 }
                 onClick={() => cambiarDificultad(item.id)}
               >
-                {idioma === "en"
-                  ? ({
-                      facil: "Easy",
-                      moderada: "Moderate",
-                      exigente: "Challenging",
-                    }[item.id] ?? item.id)
-                  : (dificultadTexto[item.id] ?? item.id)}
+                {componentes?.dificultad[
+                  item.id as keyof typeof componentes.dificultad
+                ] ?? item.id}
               </button>
             ))}
           </div>
@@ -284,32 +303,33 @@ function Routes() {
       <section className="routes-results">
         <p className="routes-count">
           {loading
-            ? idioma === "en"
-              ? "Loading trails..."
-              : "Cargando rutas..."
+            ? (estados?.cargando ?? "Cargando rutas...")
             : ((totalRoutes === 1
                 ? textos?.resultados.uno
                 : textos?.resultados.otro
               )?.replace("{cantidad}", String(totalRoutes)) ??
-              `${totalRoutes} ${idioma === "en" ? "trails found" : "rutas encontradas"}`)}
+              `${totalRoutes} rutas encontradas`)}
         </p>
 
         {error && (
           <div className="routes-error">
-            <p>{error}</p>
+            <p>{estados?.error ?? error}</p>
             <button
               type="button"
-              onClick={() => setCurrentPage((page) => page)}
+              onClick={() => setRetryCount((count) => count + 1)}
             >
-              Volver a intentar
+              {estados?.botones.reintentar ?? "Volver a intentar"}
             </button>
           </div>
         )}
 
-        {loading && <p>Cargando información de las rutas...</p>}
+        {loading && <p>{estados?.cargando ?? "Cargando..."}</p>}
 
         {!loading && !error && routes.length === 0 && (
-          <p>No se encontraron rutas con los criterios seleccionados.</p>
+          <p>
+            {estados?.vacio ??
+              "No se encontraron rutas con los criterios seleccionados."}
+          </p>
         )}
 
         {!loading && !error && routes.length > 0 && (
@@ -321,7 +341,8 @@ function Routes() {
                   name={route.nombre}
                   municipality={route.municipio.nombre}
                   difficulty={
-                    dificultadTexto[route.dificultad] ?? route.dificultad
+                    componentes?.dificultad[route.dificultad] ??
+                    route.dificultad
                   }
                   rating={route.calificacion.toString()}
                   reviews={route.resenas}
@@ -339,14 +360,16 @@ function Routes() {
             {totalPages > 1 && (
               <nav
                 className="routes-pagination"
-                aria-label="Paginación de rutas"
+                aria-label={
+                  componentes?.paginacion.pagina ?? "Paginación de rutas"
+                }
               >
                 <button
                   type="button"
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage((page) => page - 1)}
                 >
-                  Anterior
+                  {componentes?.paginacion.anterior ?? "Anterior"}
                 </button>
 
                 {Array.from(
@@ -364,7 +387,12 @@ function Routes() {
                     aria-current={currentPage === page ? "page" : undefined}
                     onClick={() => setCurrentPage(page)}
                   >
-                    {page}
+                    {(
+                      componentes?.paginacion.pagina ??
+                      "Página {pagina} de {total}"
+                    )
+                      .replace("{pagina}", String(page))
+                      .replace("{total}", String(totalPages))}
                   </button>
                 ))}
 
@@ -373,7 +401,7 @@ function Routes() {
                   disabled={currentPage === totalPages}
                   onClick={() => setCurrentPage((page) => page + 1)}
                 >
-                  Siguiente
+                  {componentes?.paginacion.siguiente ?? "Siguiente"}
                 </button>
               </nav>
             )}

@@ -483,3 +483,165 @@ export interface ReservationsTextos {
     exito: string;
   };
 }
+
+export interface ComponentesTextos {
+  tarjetaRuta: {
+    municipio: string;
+    desde: string;
+    resenas: {
+      uno: string;
+      otro: string;
+    };
+    botones: {
+      verDetalle: string;
+    };
+  };
+  dificultad: {
+    facil: string;
+    moderada: string;
+    exigente: string;
+  };
+  tipo: {
+    circular: string;
+    lineal: string;
+    "ida-y-vuelta": string;
+  };
+  especialidades: {
+    aves: string;
+    "alta-montana": string;
+    historia: string;
+    fotografia: string;
+    familias: string;
+    cultura: string;
+  };
+  idiomas: {
+    es: string;
+    en: string;
+    fr: string;
+  };
+  dias: {
+    lunes: string;
+    martes: string;
+    miercoles: string;
+    jueves: string;
+    viernes: string;
+    sabado: string;
+    domingo: string;
+  };
+  paginacion: {
+    anterior: string;
+    siguiente: string;
+    pagina: string;
+  };
+}
+
+export interface EstadosTextos {
+  cargando: string;
+  vacio: string;
+  error: string;
+  botones: {
+    reintentar: string;
+    limpiar: string;
+    explorar: string;
+  };
+  vacioReservas: string;
+}
+
+export interface FooterTextos {
+  lema: string;
+  columnas: {
+    explora: {
+      titulo: string;
+      enlaces: {
+        rutas: string;
+        faciles: string;
+        exigentes: string;
+      };
+    };
+    cuenta: {
+      titulo: string;
+      enlaces: {
+        iniciarSesion: string;
+        crearCuenta: string;
+        misReservas: string;
+      };
+    };
+    contacto: {
+      titulo: string;
+      enlaces: {
+        correo: string;
+        telefono: string;
+        ciudad: string;
+      };
+    };
+  };
+  legal: {
+    derechos: string;
+    aviso: string;
+  };
+}
+
+export interface UsuarioAuth {
+  id: string;
+  nombre: string;
+  correo: string;
+  telefono: string;
+  creadoEn: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  expiraEn: string;
+  usuario: UsuarioAuth;
+}
+
+export interface RegistroRequest {
+  nombre: string;
+  correo: string;
+  telefono: string;
+  contrasena: string;
+}
+
+export interface LoginRequest {
+  correo: string;
+  contrasena: string;
+}
+
+export interface CrearReservaRequest {
+  rutaId: string;
+  salidaId: string;
+  personas: number;
+  aceptaTerminos: boolean;
+}
+
+export interface ReservaAPI {
+  codigo: string;
+  estado: string;
+  ruta: {
+    id: string;
+    nombre: string;
+    municipio: string;
+    imagen: string;
+  };
+  salida: {
+    id: string;
+    fecha: string;
+    hora: string;
+    puntoEncuentro: string;
+  };
+  personas: number;
+  precioUnitario: number;
+  total: number;
+  titular: {
+    nombre: string;
+    correo: string;
+    telefono: string;
+  };
+  comentarios: string;
+  creadaEn: string;
+  canceladaEn?: string;
+}
+
+export interface ReservasResponse {
+  datos: ReservaAPI[];
+}

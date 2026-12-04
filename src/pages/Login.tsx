@@ -1,13 +1,45 @@
 import { useState } from "react";
-import { Link } from "react-router";
-import { useLanguage } from "../contexts/LanguageContext";
+import { Link, useNavigate } from "react-router";
+import { useLanguage } from "../contexts/useLanguage";
+import { useAuth } from "../contexts/useAuth";
+import { api } from "../services/api";
+import type { AuthResponse, LoginRequest } from "../types/api.types";
 
 function Login() {
   const { login: textos } = useLanguage();
+  const navigate = useNavigate();
+  const { iniciarSesion } = useAuth();
+  const [correo, setCorreo] = useState("");
+  const [contrasena, setContrasena] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState("");
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    setError("");
+    setCargando(true);
+
+    try {
+      const datos: LoginRequest = {
+        correo: correo.trim(),
+        contrasena,
+      };
+
+      const respuesta = await api.post<AuthResponse>("/auth/login", datos);
+
+      iniciarSesion(respuesta);
+      navigate("/");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No fue posible iniciar sesión. Inténtalo nuevamente.",
+      );
+    } finally {
+      setCargando(false);
+    }
   }
 
   return (
@@ -45,6 +77,8 @@ function Login() {
               <input
                 id="login-email"
                 type="email"
+                value={correo}
+                onChange={(event) => setCorreo(event.target.value)}
                 placeholder={
                   textos?.campos.correo.placeholder ?? "nombre@correo.com"
                 }
@@ -61,6 +95,8 @@ function Login() {
                 <input
                   id="login-password"
                   type={showPassword ? "text" : "password"}
+                  value={contrasena}
+                  onChange={(event) => setContrasena(event.target.value)}
                   placeholder={
                     textos?.campos.contrasena.placeholder ?? "Tu contraseña"
                   }
@@ -86,20 +122,21 @@ function Login() {
               </div>
             </div>
 
-            <button type="submit" className="login-submit">
-              {textos?.botones.entrar ?? "Iniciar sesión"}
+            <button type="submit" className="login-submit" disabled={cargando}>
+              {cargando
+                ? "Iniciando sesión..."
+                : (textos?.botones.entrar ?? "Iniciar sesión")}
             </button>
           </form>
-
+          {error && (
+            <p className="login-error" role="alert">
+              {error}
+            </p>
+          )}
           <p className="login-register">
             {textos?.pie.texto ?? "¿Aún no tienes cuenta?"}{" "}
             <Link to="/registro">{textos?.pie.enlace ?? "Crea una"}</Link>
           </p>
-
-          <div className="login-demo">
-            <span>Cuenta de ejemplo de la API</span>
-            <strong>demo@huella.co · Huella2026</strong>
-          </div>
         </div>
       </section>
     </div>

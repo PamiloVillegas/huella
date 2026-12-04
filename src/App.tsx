@@ -9,11 +9,14 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Booking from "./pages/Booking";
 import Reservations from "./pages/Reservations";
-import { useLanguage } from "./contexts/LanguageContext";
+import { useLanguage } from "./contexts/useLanguage";
+import { useAuth } from "./contexts/useAuth";
+import RutaProtegida from "./components/RutaProtegida";
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { idioma, navbar, cambiarIdioma } = useLanguage();
+  const { usuario, autenticado, cerrarSesion } = useAuth();
 
   function closeMenu() {
     setMenuOpen(false);
@@ -47,12 +50,28 @@ function App() {
             <Link to="/rutas" onClick={closeMenu}>
               {navbar?.enlaces.rutas ?? "Rutas"}
             </Link>
-            <Link to="/login" onClick={closeMenu}>
-              {navbar?.botones.iniciarSesion ?? "Iniciar sesión"}
-            </Link>
-            <Link to="/registro" onClick={closeMenu}>
-              {navbar?.botones.crearCuenta ?? "Crear cuenta"}
-            </Link>
+            {autenticado ? (
+              <Link to="/mis-reservas" onClick={closeMenu}>
+                {navbar?.sesion.misReservas ?? "Mis reservas"}
+              </Link>
+            ) : (
+              <>
+                {autenticado ? (
+                  <Link to="/mis-reservas" onClick={closeMenu}>
+                    {navbar?.sesion.misReservas ?? "Mis reservas"}
+                  </Link>
+                ) : (
+                  <>
+                    <Link to="/login" onClick={closeMenu}>
+                      {navbar?.botones.iniciarSesion ?? "Iniciar sesión"}
+                    </Link>
+                    <Link to="/registro" onClick={closeMenu}>
+                      {navbar?.botones.crearCuenta ?? "Crear cuenta"}
+                    </Link>
+                  </>
+                )}
+              </>
+            )}
           </nav>
 
           <div className="site-header__actions">
@@ -79,13 +98,32 @@ function App() {
               </button>
             </div>
 
-            <Link to="/login" className="header-login">
-              {navbar?.botones.iniciarSesion ?? "Iniciar sesión"}
-            </Link>
+            {autenticado ? (
+              <>
+                <span className="header-login">{usuario?.nombre}</span>
 
-            <Link to="/registro" className="header-register">
-              {navbar?.botones.crearCuenta ?? "Crear cuenta"}
-            </Link>
+                <button
+                  type="button"
+                  className="header-register"
+                  onClick={() => {
+                    cerrarSesion();
+                    closeMenu();
+                  }}
+                >
+                  {navbar?.sesion.cerrarSesion ?? "Cerrar sesión"}
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="header-login">
+                  {navbar?.botones.iniciarSesion ?? "Iniciar sesión"}
+                </Link>
+
+                <Link to="/registro" className="header-register">
+                  {navbar?.botones.crearCuenta ?? "Crear cuenta"}
+                </Link>
+              </>
+            )}
           </div>
 
           <button
@@ -109,8 +147,10 @@ function App() {
           <Route path="/rutas/:id" element={<RouteDetail />} />
           <Route path="/login" element={<Login />} />
           <Route path="/registro" element={<Register />} />
-          <Route path="/reservar" element={<Booking />} />
-          <Route path="/mis-reservas" element={<Reservations />} />
+          <Route element={<RutaProtegida />}>
+            <Route path="/reservar" element={<Booking />} />
+            <Route path="/mis-reservas" element={<Reservations />} />
+          </Route>
         </Routes>
       </main>
       <Footer />

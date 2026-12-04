@@ -5,16 +5,20 @@ import { api } from "../services/api";
 import type {
   ResumenResponse,
   RutasDestacadasResponse,
+  DificultadesResponse,
   RutaAPI,
 } from "../types/api.types";
-import { useLanguage } from "../contexts/LanguageContext";
+import { useLanguage } from "../contexts/useLanguage";
 
 function Home() {
-  const { inicio, idioma } = useLanguage();
+  const { inicio, componentes } = useLanguage();
   const [resumen, setResumen] = useState<ResumenResponse | null>(null);
   const [rutas, setRutas] = useState<RutaAPI[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [dificultades, setDificultades] = useState<
+    DificultadesResponse["datos"]
+  >([]);
 
   useEffect(() => {
     async function cargarInicio() {
@@ -22,13 +26,15 @@ function Home() {
         setCargando(true);
         setError(null);
 
-        const [resumenData, rutasData] = await Promise.all([
+        const [resumenData, rutasData, dificultadesData] = await Promise.all([
           api.get<ResumenResponse>("/resumen"),
           api.get<RutasDestacadasResponse>("/rutas/destacadas"),
+          api.get<DificultadesResponse>("/dificultades"),
         ]);
 
         setResumen(resumenData);
         setRutas(rutasData.datos);
+        setDificultades(dificultadesData.datos);
       } catch (err) {
         setError(
           err instanceof Error
@@ -52,12 +58,6 @@ function Home() {
 
   const formatoDuracion = (horas: number) =>
     `${horas.toLocaleString("es-CO")} h`;
-
-  const dificultadTexto: Record<RutaAPI["dificultad"], string> = {
-    facil: "Fácil",
-    moderada: "Moderada",
-    exigente: "Exigente",
-  };
 
   return (
     <div className="home-page">
@@ -179,7 +179,7 @@ function Home() {
                 key={ruta.id}
                 name={ruta.nombre}
                 municipality={ruta.municipio.nombre}
-                difficulty={dificultadTexto[ruta.dificultad]}
+                difficulty={componentes?.dificultad[ruta.dificultad] ?? ""}
                 rating={ruta.calificacion.toString()}
                 reviews={ruta.resenas}
                 distance={`${ruta.distanciaKm} km`}
@@ -210,9 +210,13 @@ function Home() {
           <article className="difficulty-card">
             <div className="difficulty-card__header">
               <span className="difficulty-badge difficulty-badge--easy">
-                {idioma === "en" ? "Easy" : "Fácil"}
+                {componentes?.dificultad.facil ?? ""}
               </span>
-              <span>3 rutas</span>
+              <span>
+                {dificultades.find((item) => item.id === "facil")?.totalRutas ??
+                  0}{" "}
+                rutas
+              </span>
             </div>
 
             <p>
@@ -220,7 +224,7 @@ function Home() {
                 "Menos de 3 horas, poco desnivel. Para empezar o ir en familia."}
             </p>
 
-            <Link to="/rutas">
+            <Link to="/rutas?dificultad=facil">
               {inicio?.dificultades.enlaces.ver ?? "Ver rutas"} →
             </Link>
           </article>
@@ -228,9 +232,13 @@ function Home() {
           <article className="difficulty-card">
             <div className="difficulty-card__header">
               <span className="difficulty-badge difficulty-badge--moderate">
-                {idioma === "en" ? "Moderate" : "Moderada"}
+                {componentes?.dificultad.moderada ?? ""}
               </span>
-              <span>6 rutas</span>
+              <span>
+                {dificultades.find((item) => item.id === "moderada")
+                  ?.totalRutas ?? 0}{" "}
+                rutas
+              </span>
             </div>
 
             <p>
@@ -238,7 +246,7 @@ function Home() {
                 "Entre 3 y 5 horas con subidas sostenidas. Requiere algo de práctica."}
             </p>
 
-            <Link to="/rutas">
+            <Link to="/rutas?dificultad=moderada">
               {inicio?.dificultades.enlaces.ver ?? "Ver rutas"} →
             </Link>
           </article>
@@ -246,9 +254,13 @@ function Home() {
           <article className="difficulty-card">
             <div className="difficulty-card__header">
               <span className="difficulty-badge difficulty-badge--hard">
-                {idioma === "en" ? "Challenging" : "Exigente"}
+                {componentes?.dificultad.exigente ?? ""}
               </span>
-              <span>3 rutas</span>
+              <span>
+                {dificultades.find((item) => item.id === "exigente")
+                  ?.totalRutas ?? 0}{" "}
+                rutas
+              </span>
             </div>
 
             <p>
@@ -256,7 +268,7 @@ function Home() {
                 "Jornadas largas o de alta montaña. Requiere buena condición física."}
             </p>
 
-            <Link to="/rutas">
+            <Link to="/rutas?dificultad=exigente">
               {inicio?.dificultades.enlaces.ver ?? "Ver rutas"} →
             </Link>
           </article>

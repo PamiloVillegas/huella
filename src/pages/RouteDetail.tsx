@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../services/api";
 import type { RutaDetalleAPI } from "../types/api.types";
-import { useLanguage } from "../contexts/LanguageContext";
+import { useLanguage } from "../contexts/useLanguage";
 
 function RouteDetail() {
   const { id } = useParams();
-  const { detalleRuta: textos } = useLanguage();
+  const { detalleRuta: textos, componentes, idioma } = useLanguage();
   const [ruta, setRuta] = useState<RutaDetalleAPI | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,12 +34,6 @@ function RouteDetail() {
     cargarRuta();
   }, [id]);
 
-  const dificultadTexto: Record<string, string> = {
-    facil: "Fácil",
-    moderada: "Moderada",
-    exigente: "Exigente",
-  };
-
   const formatoPrecio = (precio: number) =>
     precio.toLocaleString("es-CO", {
       style: "currency",
@@ -48,11 +42,14 @@ function RouteDetail() {
     });
 
   const formatoFecha = (fecha: string) =>
-    new Date(`${fecha}T12:00:00`).toLocaleDateString("es-CO", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-    });
+    new Date(`${fecha}T12:00:00`).toLocaleDateString(
+      idioma === "en" ? "en-US" : "es-CO",
+      {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      },
+    );
 
   if (cargando) {
     return (
@@ -96,7 +93,9 @@ function RouteDetail() {
       <section className="route-detail-heading">
         <div className="route-detail-meta">
           <span className="route-detail-difficulty">
-            {dificultadTexto[ruta.dificultad] ?? ruta.dificultad}
+            {componentes?.dificultad[
+              ruta.dificultad as keyof typeof componentes.dificultad
+            ] ?? ruta.dificultad}
           </span>
           <span>📍 {ruta.municipio.nombre}</span>
           <span>
@@ -301,11 +300,14 @@ function RouteDetail() {
             ))}
           </div>
 
-          <Link to="/reservar" className="booking-button">
+          <Link to={`/reservar?rutaId=${ruta.id}`} className="booking-button">
             {textos?.reserva.botones.reservar ?? "Reservar esta ruta"} →
           </Link>
 
-          <Link to="/reservar" className="booking-all-dates">
+          <Link
+            to={`/reservar?rutaId=${ruta.id}`}
+            className="booking-all-dates"
+          >
             {textos?.reserva.botones.verFechas ?? "Ver todas las fechas"}
           </Link>
         </aside>

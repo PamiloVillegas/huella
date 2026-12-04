@@ -1,8 +1,10 @@
-import { createContext, useContext, useEffect, useState } from "react";
-
-import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 
 import { api } from "../services/api";
+
+import { LanguageContext } from "./language-context";
+
+import type { LanguageProviderProps } from "./language-context";
 
 import type {
   Idioma,
@@ -15,36 +17,16 @@ import type {
   RegisterTextos,
   BookingTextos,
   ReservationsTextos,
+  ComponentesTextos,
+  EstadosTextos,
+  FooterTextos,
   TextosResponse,
 } from "../types/api.types";
-
-interface LanguageContextType {
-  idioma: string;
-  idiomas: Idioma[];
-  navbar: NavbarTextos | null;
-  inicio: InicioTextos | null;
-  rutas: RutasTextos | null;
-  detalleRuta: DetalleRutaTextos | null;
-  login: LoginTextos | null;
-  registro: RegisterTextos | null;
-  reserva: BookingTextos | null;
-  misReservas: ReservationsTextos | null;
-  cargando: boolean;
-  error: string | null;
-  cambiarIdioma: (codigo: string) => void;
-}
-
-const LanguageContext = createContext<LanguageContextType | undefined>(
-  undefined,
-);
-
-interface LanguageProviderProps {
-  children: ReactNode;
-}
 
 export function LanguageProvider({ children }: LanguageProviderProps) {
   const [idioma, setIdioma] = useState("es");
   const [idiomas, setIdiomas] = useState<Idioma[]>([]);
+
   const [navbar, setNavbar] = useState<NavbarTextos | null>(null);
   const [inicio, setInicio] = useState<InicioTextos | null>(null);
   const [rutas, setRutas] = useState<RutasTextos | null>(null);
@@ -57,6 +39,13 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
   const [misReservas, setMisReservas] = useState<ReservationsTextos | null>(
     null,
   );
+
+  const [componentes, setComponentes] = useState<ComponentesTextos | null>(
+    null,
+  );
+  const [estados, setEstados] = useState<EstadosTextos | null>(null);
+  const [footer, setFooter] = useState<FooterTextos | null>(null);
+
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -90,11 +79,11 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
     };
   }, []);
 
-  // Consultar las traducciones del idioma seleccionado
+  // Consultar las traducciones del navbar
   useEffect(() => {
     let vigente = true;
 
-    async function cargarTextos() {
+    async function cargarNavbar() {
       try {
         setCargando(true);
         setError(null);
@@ -121,17 +110,18 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
       }
     }
 
-    cargarTextos();
+    cargarNavbar();
 
     return () => {
       vigente = false;
     };
   }, [idioma]);
 
+  // Consultar las traducciones de las páginas
   useEffect(() => {
     let vigente = true;
 
-    async function cargarTextosInicio() {
+    async function cargarTextosPaginas() {
       try {
         const respuesta = await api.get<
           TextosResponse<{
@@ -158,12 +148,50 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
         }
       } catch (err) {
         if (vigente) {
-          console.error("Error cargando textos de Inicio:", err);
+          console.error("Error cargando textos de páginas:", err);
         }
       }
     }
 
-    cargarTextosInicio();
+    cargarTextosPaginas();
+
+    return () => {
+      vigente = false;
+    };
+  }, [idioma]);
+
+  // Consultar componentes, estados y footer
+  useEffect(() => {
+    let vigente = true;
+
+    async function cargarTextosGenerales() {
+      try {
+        const [respuestaComponentes, respuestaEstados, respuestaFooter] =
+          await Promise.all([
+            api.get<TextosResponse<{ componentes: ComponentesTextos }>>(
+              `/textos?idioma=${idioma}&seccion=componentes`,
+            ),
+            api.get<TextosResponse<{ estados: EstadosTextos }>>(
+              `/textos?idioma=${idioma}&seccion=estados`,
+            ),
+            api.get<TextosResponse<{ footer: FooterTextos }>>(
+              `/textos?idioma=${idioma}&seccion=footer`,
+            ),
+          ]);
+
+        if (vigente) {
+          setComponentes(respuestaComponentes.textos.componentes);
+          setEstados(respuestaEstados.textos.estados);
+          setFooter(respuestaFooter.textos.footer);
+        }
+      } catch (err) {
+        if (vigente) {
+          console.error("Error cargando componentes, estados y footer:", err);
+        }
+      }
+    }
+
+    cargarTextosGenerales();
 
     return () => {
       vigente = false;
@@ -189,6 +217,9 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
         registro,
         reserva,
         misReservas,
+        componentes,
+        estados,
+        footer,
         cargando,
         error,
         cambiarIdioma,
@@ -197,14 +228,4 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
       {children}
     </LanguageContext.Provider>
   );
-}
-
-export function useLanguage() {
-  const context = useContext(LanguageContext);
-
-  if (!context) {
-    throw new Error("useLanguage debe utilizarse dentro de LanguageProvider.");
-  }
-
-  return context;
 }

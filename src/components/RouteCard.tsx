@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { useLanguage } from "../contexts/useLanguage";
 
 interface RouteCardProps {
   name: string;
@@ -29,6 +30,23 @@ function RouteCard({
   imageUrl,
   detailPath,
 }: RouteCardProps) {
+  const { componentes } = useLanguage();
+
+  const textos = componentes?.tarjetaRuta;
+
+  const textoResenas =
+    reviews === 1 ? textos?.resenas.uno : textos?.resenas.otro;
+
+  const textoPrecio = (textos?.desde ?? "Desde {precio}").replace(
+    "{precio}",
+    price,
+  );
+
+  const textoResenasFinal = (textoResenas ?? "{cantidad} reseñas").replace(
+    "{cantidad}",
+    String(reviews),
+  );
+
   return (
     <article className="route-card">
       <div
@@ -49,13 +67,15 @@ function RouteCard({
       <div className="route-card__body">
         <div className="route-card__rating">
           <span>
-            ★ {rating} · {reviews} reseñas
+            ★ {rating} · {textoResenasFinal}
           </span>
         </div>
 
         <h3>{name}</h3>
 
-        <p className="route-card__municipality">{municipality}</p>
+        <p className="route-card__municipality">
+          {textos?.municipio ?? "Municipio"}: {municipality}
+        </p>
 
         <div className="route-card__details">
           <span>{distance}</span>
@@ -64,9 +84,11 @@ function RouteCard({
         </div>
 
         <div className="route-card__footer">
-          <strong>Desde {price}</strong>
+          <strong>{textoPrecio}</strong>
 
-          <Link to={detailPath || "/rutas"}>Ver ruta →</Link>
+          <Link to={detailPath || "/rutas"}>
+            {textos?.botones.verDetalle ?? "Ver ruta"} →
+          </Link>
         </div>
       </div>
     </article>
